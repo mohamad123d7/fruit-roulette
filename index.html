@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Fruit & Food Roulette</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; user-select: none; }
+        body { background: #0f172a; color: #fff; text-align: center; overflow: hidden; }
+
+        /* الهيدر العلوي */
+        .header { display: flex; justify-content: space-between; padding: 10px 15px; background: #1e293b; align-items: center; }
+        .balance-box { background: #334155; padding: 5px 12px; border-radius: 20px; color: #f59e0b; font-weight: bold; }
+
+        /* منطقة العجلة الرسومية */
+        .wheel-container { position: relative; width: 300px; height: 300px; margin: 20px auto; }
+        .wheel { width: 100%; height: 100%; border-radius: 50%; border: 8px solid #f59e0b; transition: transform 4s cubic-bezier(0.15, 0.99, 0.18, 1); position: relative; background: #1e1b4b; }
+        
+        .item { position: absolute; width: 60px; height: 60px; border-radius: 12px; background: #312e81; border: 2px solid #fbbf24; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; }
+        .item img { width: 28px; height: 28px; }
+        .mult { color: #f59e0b; font-weight: bold; }
+
+        /* مواقع العناصر الثمانية على العجلة */
+        .pos-0 { top: 10px; left: 120px; }
+        .pos-1 { top: 40px; right: 20px; }
+        .pos-2 { top: 120px; right: 10px; }
+        .pos-3 { bottom: 40px; right: 20px; }
+        .pos-4 { bottom: 10px; left: 120px; }
+        .pos-5 { bottom: 40px; left: 20px; }
+        .pos-6 { top: 120px; left: 10px; }
+        .pos-7 { top: 40px; left: 20px; }
+
+        .center-timer { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 80px; height: 80px; background: #f59e0b; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: bold; color: #000; border: 4px solid #fff; }
+
+        /* خيارات الرهان */
+        .chips { display: flex; justify-content: center; gap: 8px; margin-top: 15px; }
+        .chip { background: #334155; border: 2px solid #64748b; border-radius: 8px; padding: 8px 12px; font-weight: bold; cursor: pointer; }
+        .chip.active { border-color: #f59e0b; background: #b45309; }
+
+        /* سجل النتائج */
+        .history-bar { margin-top: 20px; background: #1e293b; padding: 10px; display: flex; gap: 8px; justify-content: center; align-items: center; }
+        .history-item { width: 32px; height: 32px; background: #334155; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 1px solid #475569; }
+
+        .spin-btn { margin-top: 15px; padding: 12px 40px; background: #10b981; border: none; border-radius: 25px; color: white; font-size: 18px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div>🆔 <span id="user-id">000000</span></div>
+        <div class="balance-box">🪙 <span id="balance">10000</span></div>
+    </div>
+
+    <!-- العجلة -->
+    <div class="wheel-container">
+        <div class="wheel" id="wheel">
+            <div class="item pos-0">🍉<span class="mult">x5</span></div>
+            <div class="item pos-1">🍊<span class="mult">x5</span></div>
+            <div class="item pos-2">🍎<span class="mult">x5</span></div>
+            <div class="item pos-3">🥬<span class="mult">x5</span></div>
+            <div class="item pos-4">🐟<span class="mult">x10</span></div>
+            <div class="item pos-5">🍔<span class="mult">x15</span></div>
+            <div class="item pos-6">🦐<span class="mult">x25</span></div>
+            <div class="item pos-7">🍗<span class="mult">x45</span></div>
+        </div>
+        <div class="center-timer" id="timer">15s</div>
+    </div>
+
+    <!-- اختر التذكرة -->
+    <div class="chips">
+        <div class="chip active" onclick="selectChip(this, 20)">20</div>
+        <div class="chip" onclick="selectChip(this, 100)">100</div>
+        <div class="chip" onclick="selectChip(this, 1000)">1000</div>
+        <div class="chip" onclick="selectChip(this, 5000)">5000</div>
+    </div>
+
+    <button class="spin-btn" onclick="spinWheel()">بدء الجولة 🎰</button>
+
+    <!-- سجل النتائج السابقة -->
+    <div class="history-bar">
+        <span style="font-size: 12px; color: #94a3b8;">السجل:</span>
+        <div id="history" style="display: flex; gap: 5px;">
+            <div class="history-item">🍊</div>
+            <div class="history-item">🥬</div>
+            <div class="history-item">🐟</div>
+            <div class="history-item">🍎</div>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // توسيع الواجهة لتملأ الشاشة
+
+        let currentChip = 20;
+        let currentRotation = 0;
+
+        function selectChip(el, value) {
+            document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            currentChip = value;
+        }
+
+        function spinWheel() {
+            const wheel = document.getElementById('wheel');
+            // إعطاء دورات عشوائية (360 * عدد الدورات + زاوية العزل)
+            const randomDegree = Math.floor(Math.random() * 8) * 45;
+            currentRotation += 1440 + randomDegree; 
+            
+            wheel.style.transform = `rotate(${currentRotation}deg)`;
+        }
+    </script>
+</body>
+</html>
